@@ -98,11 +98,17 @@ def run(auto: bool = False) -> None:
     done_audio = done_img = 0
     # 녹음을 먼저 처리해야 사진이 바로 강의에 연결됨
     for f in audio:
+        moved = move_to_archive(f)
         try:
-            if transcribe(move_to_archive(f), conn=conn):
+            if transcribe(moved, conn=conn):
                 done_audio += 1
-        except Exception as e:
-            print(f"❌ {f.name} 처리 실패: {e}")
+        except BaseException as e:
+            # 실패하거나 Ctrl+C로 멈추면 원래 자리로 되돌려서 다음에 다시 처리되게
+            shutil.move(str(moved), f)
+            if isinstance(e, KeyboardInterrupt):
+                print(f"\n⏹  멈춤: {f.name}은 원래 폴더로 되돌려 놨어요")
+                raise
+            print(f"❌ {f.name} 처리 실패 (원래 폴더로 되돌림): {e}")
     for f in images:
         try:
             add_photo(conn, move_to_archive(f))
@@ -132,7 +138,10 @@ def main():
             if not args.auto:
                 print("⏳ 이미 처리 중이에요. 끝나면 다시 실행하세요.")
             sys.exit(0)
-        run(args.auto)
+        try:
+            run(args.auto)
+        except KeyboardInterrupt:
+            sys.exit(130)
 
 
 if __name__ == "__main__":
