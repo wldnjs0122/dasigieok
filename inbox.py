@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from db import ROOT, connect
+from index import index_lecture
 from photos import IMAGE_EXT, add_photo
 from transcribe import AUDIO_EXT, transcribe
 
@@ -83,13 +84,26 @@ def move_to_archive(f: Path) -> Path:
     return dest
 
 
+def finish_unindexed() -> int:
+    """받아쓰기는 끝났는데 검색 색인 전에 멈춘 강의가 있으면 마저 색인"""
+    conn = connect()
+    todo = conn.execute(
+        "SELECT id FROM lectures WHERE id NOT IN (SELECT DISTINCT lecture_id FROM chunks)"
+    ).fetchall()
+    for r in todo:
+        n = index_lecture(conn, r["id"])
+        print(f"🗂  밀린 색인 마저 처리: 강의 #{r['id']} ({n}개 묶음)")
+    return len(todo)
+
+
 def run(auto: bool = False) -> None:
     INBOX.mkdir(exist_ok=True)
+    fixed = finish_unindexed()
     files = collect()
     audio = [f for f in files if f.suffix.lower() in AUDIO_EXT]
     images = [f for f in files if f.suffix.lower() in IMAGE_EXT]
     if not files:
-        if not auto:
+        if not auto and not fixed:
             print("📭 새 파일이 없어요. inbox에 녹음이나 사진을 넣고 다시 실행하세요.")
         return
 

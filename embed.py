@@ -37,9 +37,13 @@ def _encode(texts: list[str]) -> np.ndarray:
     if os.environ.get("DASI_FAKE_EMBED"):
         return _fake_embed(texts)
     if _model is None:
+        # 토크나이저가 백그라운드 프로세스를 만들다 꼬이는 것 방지
+        os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
         from sentence_transformers import SentenceTransformer
         print("🧠 임베딩 모델 불러오는 중... (처음엔 다운로드 때문에 오래 걸림)")
-        _model = SentenceTransformer(MODEL_NAME)
+        # CPU 고정: 받아쓰기(MLX)가 맥 GPU를 쓰는 같은 프로그램 안에서 PyTorch까지 GPU(MPS)를 잡으면
+        # 둘이 충돌해서 앱이 강제 종료됨(NSException). 이 모델은 작아서 CPU로도 충분히 빠름
+        _model = SentenceTransformer(MODEL_NAME, device="cpu")
     return _model.encode(texts, normalize_embeddings=True, batch_size=32).astype(np.float32)
 
 
