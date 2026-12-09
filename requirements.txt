@@ -1,0 +1,9 @@
+mlx-whisper            # 받아쓰기 (애플 칩 전용)
+imageio-ffmpeg         # ffmpeg 실행 파일 포함 (brew 설치 불필요)
+sentence-transformers  # 의미 검색용 임베딩
+numpy
+fastapi                # 웹 화면 서버
+uvicorn
+pillow                 # 사진 처리
+pillow-heif            # 아이폰 HEIC 사진 읽기
+ocrmac                 # 맥 내장 글자 인식(Vision)

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="다시기억">
+<meta name="theme-color" content="#0f1115">
+<title>다시기억</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1b1d22; --muted: #6b6f78; --line: #e4e2dc;
+    --accent: #3a5bd9; --accent-soft: #e8edfc; --mark: #fff1a8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --card: #181b21; --ink: #e9eaee; --muted: #8d929c; --line: #262a32;
+      --accent: #7d97ff; --accent-soft: #1e2540; --mark: #5a4b12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    padding-bottom: 120px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px; }
+  header { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 18px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; cursor: pointer; }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  form { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 10px; }
+  .search { display: flex; gap: 8px; }
+  input[type=search] {
+    flex: 1; font-size: 17px; padding: 13px 15px; border-radius: 14px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); outline: none;
+  }
+  input[type=search]:focus { border-color: var(--accent); }
+  button.go {
+    border: 0; border-radius: 14px; padding: 0 18px; font-size: 16px; font-weight: 600;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+  .chip {
+    flex: none; border: 1px solid var(--line); background: var(--card); color: var(--muted);
+    border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer;
+  }
+  .chip.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px 16px; margin: 10px 0;
+  }
+  .meta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .tag { background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 1px 7px; font-weight: 600; }
+  .play {
+    margin-left: auto; border: 0; background: none; color: var(--accent); font-size: 14px;
+    font-weight: 600; cursor: pointer; padding: 4px 0;
+  }
+  .text { font-size: 15px; }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .thumbs { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; }
+  .thumbs img {
+    height: 74px; border-radius: 10px; border: 1px solid var(--line); cursor: zoom-in; object-fit: cover;
+  }
+  .section { font-size: 13px; color: var(--muted); margin: 22px 2px 4px; font-weight: 600; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  .lecture-row { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .lecture-row .right { margin-left: auto; color: var(--muted); font-size: 13px; }
+
+  .line { display: flex; gap: 10px; padding: 6px 4px; border-radius: 8px; cursor: pointer; }
+  .line:hover { background: var(--accent-soft); }
+  .line .t { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 13px; min-width: 44px; padding-top: 2px; }
+  .line.now { background: var(--accent-soft); }
+
+  .player {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: var(--card); border-top: 1px solid var(--line);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: none;
+  }
+  .player.show { display: block; }
+  .player .now-title { font-size: 13px; color: var(--muted); max-width: 720px; margin: 0 auto 4px; }
+  .player audio { width: 100%; max-width: 720px; display: block; margin: 0 auto; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 20; display: none;
+    align-items: center; justify-content: center; padding: 16px; flex-direction: column; gap: 10px;
+  }
+  .modal.show { display: flex; }
+  .modal img { max-width: 100%; max-height: 80vh; border-radius: 8px; }
+  .modal p { color: #ddd; font-size: 13px; max-width: 720px; margin: 0; max-height: 12vh; overflow: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 onclick="home()">다시기억</h1>
+    <span class="sub">수업에서 들은 걸 다시 찾기</span>
+  </header>
+
+  <form onsubmit="event.preventDefault(); doSearch();">
+    <div class="search">
+      <input id="q" type="search" placeholder="예: 과제 마감 언제라고 했지?" autocomplete="off" enterkeyhint="search">
+      <button class="go">찾기</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </form>
+
+  <main id="main"></main>
+</div>
+
+<div class="player" id="player">
+  <div class="now-title" id="nowTitle"></div>
+  <audio id="audio" controls preload="none"></audio>
+</div>
+
+<div class="modal" id="modal" onclick="this.classList.remove('show')">
+  <img id="modalImg" alt="">
+  <p id="modalText"></p>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let course = "";
+let lectures = [];
+let currentLecture = null;
+const photoText = {};  // 사진 id -> 사진 속 글자
+
+const esc = (s) => (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// 검색어 단어를 결과에서 노란색으로 표시 (조사 뗀 버전도)
+function highlight(text, q) {
+  let out = esc(text);
+  const words = q.split(/\s+/).filter((w) => w.length >= 2)
+    .flatMap((w) => (w.length >= 3 ? [w, w.slice(0, -1)] : [w]));
+  for (const w of [...new Set(words)].sort((a, b) => b.length - a.length)) {
+    const re = new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+    out = out.replace(re, (m) => `<mark>${m}</mark>`);
+  }
+  return out.replace(/<mark>(<mark>)+/g, "<mark>").replace(/(<\/mark>)+/g, "</mark>");
+}
+
+async function api(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function play(lid, start, title) {
+  const a = $("audio");
+  const src = `/audio/${lid}`;
+  $("player").classList.add("show");
+  $("nowTitle").textContent = title;
+  const seek = () => { a.currentTime = Math.max(0, start - 3); a.play().catch(() => {}); };
+  if (!a.src.endsWith(src)) {
+    a.src = src;
+    a.addEventListener("loadedmetadata", seek, { once: true });
+    a.load();
+  } else seek();
+}
+
+function showPhoto(id) {
+  $("modalImg").src = `/photo/${id}`;
+  $("modalText").textContent = photoText[id] || "";
+  $("modal").classList.add("show");
+}
+
+function thumbs(photos) {
+  if (!photos?.length) return "";
+  return `<div class="thumbs">${photos.map((p) =>
+    (photoText[p.id] = p.ocr_text || "", `<img loading="lazy" src="/photo/${p.id}" onclick="event.stopPropagation(); showPhoto(${p.id})">`)
+  ).join("")}</div>`;
+}
+
+function renderChips() {
+  const names = [...new Set(lectures.map((l) => l.course))];
+  $("chips").innerHTML = ["", ...names].map((c) =>
+    `<button type="button" class="chip ${c === course ? "on" : ""}" data-c="${esc(c)}">${c ? esc(c) : "전체"}</button>`
+  ).join("");
+  $("chips").querySelectorAll(".chip").forEach((b) => b.onclick = () => {
+    course = b.dataset.c; renderChips();
+    $("q").value.trim() ? doSearch() : home();
+  });
+}
+
+async function doSearch() {
+  const q = $("q").value.trim();
+  if (!q) return home();
+  $("main").innerHTML = `<div class="empty">찾는 중…</div>`;
+  const data = await api(`/api/search?q=${encodeURIComponent(q)}&course=${encodeURIComponent(course)}`);
+  let html = "";
+  if (data.results.length) {
+    html += `<div class="section">녹음에서 찾은 부분</div>`;
+    html += data.results.map((r) => `
+      <div class="card">
+        <div class="meta">
+          <span class="tag">${esc(r.course)}</span><span>${r.date}</span><span>· ${r.time}</span>
+          <button class="play" onclick="play(${r.lecture_id}, ${r.start}, ${esc(JSON.stringify(`${r.course} ${r.date} ${r.time}`))})">▶ 여기부터 듣기</button>
+        </div>
+        <div class="text">${highlight(r.text, q)}</div>
+        ${thumbs(r.photos)}
+        <div class="meta" style="margin:8px 0 0"><a href="#" style="color:var(--muted)" onclick="event.preventDefault(); openLecture(${r.lecture_id}, ${r.start})">강의 전체 보기 →</a></div>
+      </div>`).join("");
+  }
+  const goodPhotos = data.photos.filter((p) => p.ocr_text);
+  if (goodPhotos.length) {
+    html += `<div class="section">판서·슬라이드 사진</div>`;
+    html += goodPhotos.map((p) => (photoText[p.id] = p.ocr_text, `
+      <div class="card" onclick="showPhoto(${p.id})" style="cursor:pointer">
+        <div class="meta"><span class="tag">${esc(p.course || "미연결")}</span><span>${p.taken_at.slice(0, 10)}</span>${p.time ? `<span>· ${p.time}</span>` : ""}</div>
+        <div style="display:flex; gap:12px">
+          <img src="/photo/${p.id}" loading="lazy" style="width:90px;height:68px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">
+          <div class="text" style="font-size:14px">${highlight(p.ocr_text.slice(0, 140), q)}…</div>
+        </div>
+      </div>`)).join("");
+  }
+  $("main").innerHTML = html || `<div class="empty">찾는 내용이 없어요 😶<br><small>다른 표현으로 물어보세요</small></div>`;
+}
+
+async function openLecture(lid, focus = null) {
+  const d = await api(`/api/lecture/${lid}`);
+  currentLecture = d;
+  const title = `${d.course} ${d.date}`;
+  // 사진을 해당 시점 문장 사이에 끼워 넣기
+  const items = [
+    ...d.segments.map((s) => ({ kind: "s", at: s.start, ...s })),
+    ...d.photos.map((p) => ({ kind: "p", at: p.offset ?? 0, ...p })),
+  ].sort((a, b) => a.at - b.at);
+  $("main").innerHTML = `
+    <div class="section"><a href="#" onclick="event.preventDefault(); history.back()" style="color:var(--muted)">← 돌아가기</a></div>
+    <div class="card">
+      <div class="meta"><span class="tag">${esc(d.course)}</span><span>${d.date}</span>
+        <button class="play" onclick="play(${d.id}, 0, ${esc(JSON.stringify(title))})">▶ 처음부터</button></div>
+      ${items.map((it) => it.kind === "s"
+        ? `<div class="line" data-s="${it.start}" onclick="play(${d.id}, ${it.start}, ${esc(JSON.stringify(`${title} ${it.time}`))})"><span class="t">${it.time}</span><span>${esc(it.text)}</span></div>`
+        : `<div class="thumbs" style="margin:6px 0 6px 54px"><img src="/photo/${it.id}" onclick="showPhoto(${it.id})"></div>`
+      ).join("")}
+    </div>`;
+  history.pushState({ lecture: lid }, "");
+  lastNow = null;
+  if (focus !== null) {
+    const el = [...document.querySelectorAll(".line")].find((x) => +x.dataset.s >= focus - 1);
+    if (el) { el.classList.add("now"); el.scrollIntoView({ block: "center" }); }
+  }
+}
+
+async function home() {
+  $("q").value = "";
+  lectures = await api("/api/lectures");
+  renderChips();
+  const list = lectures.filter((l) => !course || l.course === course);
+  $("main").innerHTML = list.length
+    ? `<div class="section">최근 수업</div>` + list.map((l) => `
+        <div class="card lecture-row" onclick="openLecture(${l.id})">
+          <span class="tag">${esc(l.course)}</span><span>${l.date}</span>
+          <span class="right">${l.length}${l.photos ? ` · 사진 ${l.photos}` : ""}</span>
+        </div>`).join("")
+    : `<div class="empty">아직 저장된 수업이 없어요.<br><small>inbox에 녹음을 넣고 <code>python inbox.py</code> 실행</small></div>`;
+}
+
+// 재생 중인 문장을 강의 전체 보기에서 따라가며 표시
+let lastNow = null;
+$("audio").addEventListener("timeupdate", () => {
+  const a = $("audio");
+  if (!currentLecture || !a.src.endsWith(`/audio/${currentLecture.id}`)) return;
+  const lines = [...document.querySelectorAll(".line")];
+  if (!lines.length) return;
+  let now = null;
+  for (const el of lines) { if (+el.dataset.s <= a.currentTime + 0.3) now = el; else break; }
+  if (now !== lastNow) {
+    lines.forEach((x) => x.classList.remove("now"));
+    if (now) { now.classList.add("now"); if (!a.paused) now.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    lastNow = now;
+  }
+});
+
+window.onpopstate =() => ($("q").value.trim() ? doSearch() : home());
+home();
+</script>
+</body>
+</html>
