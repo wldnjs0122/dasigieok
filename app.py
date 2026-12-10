@@ -58,6 +58,23 @@ def api_search(q: str, course: str | None = None):
     return search(q.strip(), course or None, k=8, conn=conn)
 
 
+@app.get("/api/ask")
+def api_ask(q: str, course: str | None = None):
+    """근거 붙은 AI 답변 (처음 한 번은 모델 불러오느라 느림)"""
+    from ask import answer
+    if not q.strip():
+        raise HTTPException(400, "질문이 비어 있어요")
+    return answer(q.strip(), course or None, conn=conn)
+
+
+@app.get("/api/ai")
+def api_ai():
+    """AI 답변 기능을 쓸 수 있는지 (모델이 받아져 있는지)"""
+    from vlm import status
+    ok, why = status()
+    return {"ok": ok, "detail": why}
+
+
 @app.get("/api/lectures")
 def api_lectures():
     rows = conn.execute("""
@@ -74,7 +91,9 @@ def api_lecture(lid: int):
     if not lec:
         raise HTTPException(404)
     segs = conn.execute("SELECT start, text FROM segments WHERE lecture_id = ? ORDER BY start", (lid,)).fetchall()
-    photos = conn.execute("SELECT id, offset FROM photos WHERE lecture_id = ? ORDER BY offset", (lid,)).fetchall()
+    photos = conn.execute(
+        "SELECT id, offset, caption, ocr_text FROM photos WHERE lecture_id = ? ORDER BY offset", (lid,)
+    ).fetchall()
     return {
         **dict(lec), "date": lec["recorded_at"][:10],
         "segments": [dict(s, time=fmt_time(s["start"])) for s in segs],

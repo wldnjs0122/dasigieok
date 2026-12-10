@@ -57,9 +57,19 @@ END;
 """
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """예전 버전으로 만든 DB에 새 칸 추가 (기존 기록은 그대로 둠)"""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(photos)")}
+    if "caption" not in cols:
+        # 이미지 이해 AI가 쓴 사진 설명 (예: "이진 탐색 트리 삭제 과정 그림, 루트 8...")
+        conn.execute("ALTER TABLE photos ADD COLUMN caption TEXT")
+        conn.commit()
+
+
 def connect() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn

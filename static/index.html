@@ -82,13 +82,39 @@
   .player .now-title { font-size: 13px; color: var(--muted); max-width: 720px; margin: 0 auto 4px; }
   .player audio { width: 100%; max-width: 720px; display: block; margin: 0 auto; }
 
+  .ai {
+    background: var(--card); border: 1px solid var(--accent); border-radius: 16px;
+    padding: 14px 16px; margin: 12px 0 4px;
+  }
+  .ai-btn {
+    width: 100%; border: 0; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent); cursor: pointer;
+  }
+  .ai-btn:disabled { opacity: .55; cursor: default; }
+  .ai-head { font-size: 13px; color: var(--accent); font-weight: 700; margin-bottom: 6px; }
+  .ai-text { font-size: 16px; line-height: 1.7; }
+  .cite {
+    display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border-radius: 6px;
+    background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px;
+    text-align: center; vertical-align: 2px; cursor: pointer; border: 0;
+  }
+  .src { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted);
+    padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .src:first-of-type { margin-top: 10px; }
+  .src.dim { opacity: .5; }
+  .src img { width: 54px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); flex: none; }
+  .ai-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .dots::after { content: "…"; animation: dots 1.2s steps(3) infinite; }
+  @keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
+  .caption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
   .modal {
     position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 20; display: none;
     align-items: center; justify-content: center; padding: 16px; flex-direction: column; gap: 10px;
   }
   .modal.show { display: flex; }
   .modal img { max-width: 100%; max-height: 80vh; border-radius: 8px; }
-  .modal p { color: #ddd; font-size: 13px; max-width: 720px; margin: 0; max-height: 12vh; overflow: auto; }
+  .modal p { color: #ddd; font-size: 13px; max-width: 720px; margin: 0; max-height: 18vh; overflow: auto; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -124,7 +150,9 @@ const $ = (id) => document.getElementById(id);
 let course = "";
 let lectures = [];
 let currentLecture = null;
-const photoText = {};  // 사진 id -> 사진 속 글자
+const photoText = {};  // 사진 id -> AI 설명 + 사진 속 글자
+let ai = { ok: false, detail: "" };  // AI 답변 기능을 쓸 수 있는지
+const photoInfo = (p) => [p.caption && `👁 ${p.caption}`, p.ocr_text && `🔤 ${p.ocr_text}`].filter(Boolean).join("\n\n");
 
 const esc = (s) => (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -168,7 +196,7 @@ function showPhoto(id) {
 function thumbs(photos) {
   if (!photos?.length) return "";
   return `<div class="thumbs">${photos.map((p) =>
-    (photoText[p.id] = p.ocr_text || "", `<img loading="lazy" src="/photo/${p.id}" onclick="event.stopPropagation(); showPhoto(${p.id})">`)
+    (photoText[p.id] = photoInfo(p), `<img loading="lazy" src="/photo/${p.id}" onclick="event.stopPropagation(); showPhoto(${p.id})">`)
   ).join("")}</div>`;
 }
 
@@ -189,6 +217,11 @@ async function doSearch() {
   $("main").innerHTML = `<div class="empty">찾는 중…</div>`;
   const data = await api(`/api/search?q=${encodeURIComponent(q)}&course=${encodeURIComponent(course)}`);
   let html = "";
+  if (data.results.length || data.photos.length) {
+    html += `<div class="ai" id="aiBox">${ai.ok
+      ? `<button class="ai-btn" onclick="askAI()">🤖 찾은 기록으로 AI 답변 받기</button>`
+      : `<button class="ai-btn" disabled>🤖 AI 답변은 모델을 받으면 쓸 수 있어요</button><div class="ai-note">${esc(ai.detail)}</div>`}</div>`;
+  }
   if (data.results.length) {
     html += `<div class="section">녹음에서 찾은 부분</div>`;
     html += data.results.map((r) => `
@@ -202,19 +235,67 @@ async function doSearch() {
         <div class="meta" style="margin:8px 0 0"><a href="#" style="color:var(--muted)" onclick="event.preventDefault(); openLecture(${r.lecture_id}, ${r.start})">강의 전체 보기 →</a></div>
       </div>`).join("");
   }
-  const goodPhotos = data.photos.filter((p) => p.ocr_text);
+  const goodPhotos = data.photos.filter((p) => p.ocr_text || p.caption);
   if (goodPhotos.length) {
     html += `<div class="section">판서·슬라이드 사진</div>`;
-    html += goodPhotos.map((p) => (photoText[p.id] = p.ocr_text, `
+    html += goodPhotos.map((p) => (photoText[p.id] = photoInfo(p), `
       <div class="card" onclick="showPhoto(${p.id})" style="cursor:pointer">
         <div class="meta"><span class="tag">${esc(p.course || "미연결")}</span><span>${p.taken_at.slice(0, 10)}</span>${p.time ? `<span>· ${p.time}</span>` : ""}</div>
         <div style="display:flex; gap:12px">
           <img src="/photo/${p.id}" loading="lazy" style="width:90px;height:68px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">
-          <div class="text" style="font-size:14px">${highlight(p.ocr_text.slice(0, 140), q)}…</div>
+          <div class="text" style="font-size:14px">${p.caption ? `👁 ${highlight(p.caption.slice(0, 140), q)}` : `${highlight(p.ocr_text.slice(0, 140), q)}…`}</div>
         </div>
       </div>`)).join("");
   }
   $("main").innerHTML = html || `<div class="empty">찾는 내용이 없어요 😶<br><small>다른 표현으로 물어보세요</small></div>`;
+}
+
+// ── AI 답변 (근거 번호를 누르면 그 지점부터 듣기 / 사진 보기) ──
+let lastSources = [];
+
+function openSource(n) {
+  const e = lastSources.find((x) => x.n === n);
+  if (!e) return;
+  if (e.kind === "녹음") play(e.lecture_id, e.start, `${e.course} ${e.when} ${e.time}`);
+  else { photoText[e.photo_id] = photoInfo(e); showPhoto(e.photo_id); }
+}
+
+const cut = (t, n) => ((t ?? "").length > n ? t.slice(0, n) + "…" : (t ?? ""));
+
+function renderAnswer(text) {
+  return esc(text).replace(/\[(\d+)\]/g, (m, n) => `<button class="cite" onclick="openSource(${n})">${n}</button>`);
+}
+
+async function askAI() {
+  const q = $("q").value.trim();
+  const box = $("aiBox");
+  box.innerHTML = `<div class="ai-head">🤖 다시기억</div><div class="ai-text dots">기록이랑 판서를 보고 답 쓰는 중</div>
+    <div class="ai-note">처음 한 번은 모델을 불러오느라 1분쯤 걸려요</div>`;
+  let d;
+  try {
+    d = await api(`/api/ask?q=${encodeURIComponent(q)}&course=${encodeURIComponent(course)}`);
+  } catch (err) {
+    box.innerHTML = `<div class="ai-head">🤖 다시기억</div><div class="ai-note">답변 실패: ${esc(String(err.message || err).slice(0, 200))}</div>`;
+    return;
+  }
+  if ($("q").value.trim() !== q) return;  // 그사이 다른 걸 검색했으면 무시
+  lastSources = d.sources || [];
+  if (!d.answer) {
+    box.innerHTML = `<div class="ai-head">🤖 다시기억</div><div class="ai-note">${esc(d.error || "답변을 못 만들었어요")}</div>`;
+    return;
+  }
+  const cited = new Set(d.cited || []);
+  const srcs = lastSources.map((e) => `
+    <div class="src ${cited.size && !cited.has(e.n) ? "dim" : ""}" onclick="openSource(${e.n})">
+      <span class="cite">${e.n}</span>
+      ${e.kind === "판서" ? `<img src="/photo/${e.photo_id}" loading="lazy">` : ""}
+      <span>${e.kind === "녹음" ? "🎧" : "🖼"} ${esc(e.course)} ${esc(e.when)}${e.time ? ` · ${e.time}` : ""}<br>
+        ${esc(cut(e.kind === "녹음" ? e.text : (e.caption || e.ocr_text), 90))}</span>
+    </div>`).join("");
+  box.innerHTML = `<div class="ai-head">🤖 다시기억</div>
+    <div class="ai-text">${renderAnswer(d.answer)}</div>
+    ${srcs}
+    <div class="ai-note">AI 답변은 틀릴 수 있어요. 번호를 누르면 그 부분을 직접 듣거나 볼 수 있어요.</div>`;
 }
 
 async function openLecture(lid, focus = null) {
@@ -233,7 +314,7 @@ async function openLecture(lid, focus = null) {
         <button class="play" onclick="play(${d.id}, 0, ${esc(JSON.stringify(title))})">▶ 처음부터</button></div>
       ${items.map((it) => it.kind === "s"
         ? `<div class="line" data-s="${it.start}" onclick="play(${d.id}, ${it.start}, ${esc(JSON.stringify(`${title} ${it.time}`))})"><span class="t">${it.time}</span><span>${esc(it.text)}</span></div>`
-        : `<div class="thumbs" style="margin:6px 0 6px 54px"><img src="/photo/${it.id}" onclick="showPhoto(${it.id})"></div>`
+        : (photoText[it.id] = photoInfo(it), `<div style="margin:6px 0 6px 54px"><div class="thumbs" style="margin:0"><img src="/photo/${it.id}" onclick="showPhoto(${it.id})"></div>${it.caption ? `<div class="caption">👁 ${esc(it.caption)}</div>` : ""}</div>`)
       ).join("")}
     </div>`;
   history.pushState({ lecture: lid }, "");
@@ -275,6 +356,7 @@ $("audio").addEventListener("timeupdate", () => {
 });
 
 window.onpopstate =() => ($("q").value.trim() ? doSearch() : home());
+api("/api/ai").then((d) => (ai = d)).catch(() => {});
 home();
 </script>
 </body>

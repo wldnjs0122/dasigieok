@@ -16,6 +16,7 @@ from pathlib import Path
 from db import connect
 from embed import embed_passages, to_blob
 from timetable import time_from_name
+from vision import photo_search_text
 
 MARGIN = timedelta(minutes=10)  # 녹음 시작 직전/종료 직후에 찍은 사진도 그 강의로 인정
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
@@ -92,7 +93,8 @@ def add_photo(conn, path: Path, run_ocr: bool = True) -> None:
     taken = taken_time(path)
     lid, off = find_lecture(conn, taken)
     text = ocr(path) if run_ocr else ""
-    emb = to_blob(embed_passages([text])[0]) if text.strip() else None
+    # 그림 이해(AI 설명)는 vision.py가 나중에 따로 채움. 지금은 글자만으로 색인
+    emb = to_blob(embed_passages([photo_search_text(None, text)])[0]) if text.strip() else None
     conn.execute(
         "INSERT INTO photos (path, taken_at, lecture_id, offset, ocr_text, embedding) VALUES (?, ?, ?, ?, ?, ?)",
         (str(path), taken, lid, off, text, emb),

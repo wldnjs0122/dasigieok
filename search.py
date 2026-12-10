@@ -65,7 +65,7 @@ def search(query: str, course: str | None = None, k: int = 8, conn=None) -> dict
                    for x in results):
                 continue
             photos = conn.execute(
-                "SELECT id, path, offset, ocr_text FROM photos WHERE lecture_id = ? AND offset BETWEEN ? AND ? ORDER BY offset",
+                "SELECT id, path, offset, ocr_text, caption FROM photos WHERE lecture_id = ? AND offset BETWEEN ? AND ? ORDER BY offset",
                 (r["lecture_id"], r["start"] - PHOTO_NEAR, r["end"] + PHOTO_NEAR),
             ).fetchall()
             results.append({
@@ -79,7 +79,7 @@ def search(query: str, course: str | None = None, k: int = 8, conn=None) -> dict
 
     # ── 판서 사진 글자 검색 ──
     prow = conn.execute(f"""
-        SELECT p.id, p.path, p.offset, p.ocr_text, p.taken_at, p.embedding, l.course
+        SELECT p.id, p.path, p.offset, p.ocr_text, p.caption, p.taken_at, p.embedding, l.course
         FROM photos p LEFT JOIN lectures l ON l.id = p.lecture_id
         WHERE p.embedding IS NOT NULL {"AND l.course = ?" if course else ""}
     """, params).fetchall()
@@ -87,11 +87,11 @@ def search(query: str, course: str | None = None, k: int = 8, conn=None) -> dict
     if prow:
         sims = np.stack([from_blob(p["embedding"]) for p in prow]) @ q
         for s, p in sorted(zip(sims, prow), key=lambda x: -x[0])[:3]:
-            score = float(s) + keyword_bonus(query, p["ocr_text"] or "")
+            score = float(s) + keyword_bonus(query, f"{p['caption'] or ''} {p['ocr_text'] or ''}")
             photo_hits.append({
                 "id": p["id"], "path": p["path"], "course": p["course"], "taken_at": p["taken_at"],
                 "time": fmt_time(p["offset"]) if p["offset"] is not None else None,
-                "ocr_text": p["ocr_text"], "score": round(score, 3),
+                "ocr_text": p["ocr_text"], "caption": p["caption"], "score": round(score, 3),
             })
 
     return {"query": query, "results": results, "photos": photo_hits}
@@ -114,8 +114,11 @@ def main():
         for ph in r["photos"]:
             print(f"   🖼  근처 사진: {ph['path']}")
     for ph in out["photos"]:
-        print(f"\n🖼  사진 속 글자 (점수 {ph['score']}): {ph['path']}")
-        print(f"   {(ph['ocr_text'] or '')[:100]}")
+        print(f"\n🖼  판서 사진 (점수 {ph['score']}): {ph['path']}")
+        if ph["caption"]:
+            print(f"   👁  {ph['caption'][:120]}")
+        if ph["ocr_text"]:
+            print(f"   🔤 {ph['ocr_text'][:100]}")
 
 
 if __name__ == "__main__":

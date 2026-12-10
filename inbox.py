@@ -96,6 +96,24 @@ def finish_unindexed() -> int:
     return len(todo)
 
 
+def run_vision(auto: bool = False) -> int:
+    """아직 AI 설명이 없는 판서 사진이 있으면 이미지 이해 AI 돌리기 (모델이 있을 때만)"""
+    from vlm import status
+    conn = connect()
+    pending = conn.execute("SELECT COUNT(*) FROM photos WHERE caption IS NULL").fetchone()[0]
+    if not pending:
+        return 0
+    ok, why = status()
+    if not ok:
+        if not auto:
+            print(f"💡 판서 사진 {pending}장은 아직 글자만 읽었어요. 그림까지 이해하게 하려면: {why}")
+        return 0
+    # 별도 프로세스로 실행: 받아쓰기 모델이 잡고 있던 메모리를 다 돌려받은 상태에서 시작 (8GB 맥북)
+    subprocess.run([sys.executable, str(ROOT / "vision.py"), "--quiet"])
+    left = connect().execute("SELECT COUNT(*) FROM photos WHERE caption IS NULL").fetchone()[0]
+    return pending - left
+
+
 def run(auto: bool = False) -> None:
     INBOX.mkdir(exist_ok=True)
     fixed = finish_unindexed()
@@ -103,7 +121,11 @@ def run(auto: bool = False) -> None:
     audio = [f for f in files if f.suffix.lower() in AUDIO_EXT]
     images = [f for f in files if f.suffix.lower() in IMAGE_EXT]
     if not files:
-        if not auto and not fixed:
+        # 새 파일은 없어도, 모델을 나중에 받았으면 밀린 사진 이해는 여기서 처리
+        seen = run_vision(auto)
+        if seen and auto:
+            notify(f"판서 사진 {seen}장 이해 완료")
+        if not auto and not fixed and not seen:
             print("📭 새 파일이 없어요. inbox에 녹음이나 사진을 넣고 다시 실행하세요.")
         return
 
@@ -130,12 +152,13 @@ def run(auto: bool = False) -> None:
         except Exception as e:
             print(f"❌ {f.name} 처리 실패: {e}")
 
-    summary = f"녹음 {done_audio}개, 사진 {done_img}장 정리 완료"
+    seen = run_vision(auto)
+    summary = f"녹음 {done_audio}개, 사진 {done_img}장 정리 완료" + (f" (판서 {seen}장 AI 이해)" if seen else "")
     print(f"\n🎉 {summary}")
     if auto:
         notify(summary)
     else:
-        print("검색: python search.py 검색어   /   화면: python app.py")
+        print("검색: python search.py 검색어   /   AI 답변: python ask.py 질문   /   화면: python app.py")
 
 
 def main():

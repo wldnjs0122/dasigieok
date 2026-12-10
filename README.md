@@ -16,6 +16,38 @@ pip install -r requirements.txt     # 몇 분 걸림
 그리고 `timetable.json`을 열어서 **실제 시간표로 고치기** (지금은 예시).
 시간표가 맞으면 녹음 시각만 보고 과목을 알아서 붙여줌.
 
+## 멀티모달: 판서 그림 이해 + 근거 붙은 AI 답변 (선택)
+
+이미지와 글을 같이 이해하는 작은 AI(Qwen3-VL-2B, 4비트)를 맥북 안에서 돌려서 두 가지를 해줌.
+
+1. **판서 그림 이해**: 사진마다 "이진 탐색 트리 삭제 과정 그림, 루트 8..." 같은 설명을 써서 검색에 넣음.
+   글자만 읽던 예전과 달리 그림·도표·화살표·수식으로도 찾을 수 있음.
+2. **근거 붙은 답변**: "과제 마감 언제야?" → 찾은 녹음 구간과 그때 찍은 판서 사진을 AI가 같이 보고
+   "기말 레포트는 다음 주 금요일(12/18) 자정까지예요 [1]"처럼 답함. 번호를 누르면 그 지점부터 다시 들음.
+
+설치 (처음 한 번만):
+```bash
+pip install -r requirements-ai.txt
+caffeinate -d &            # 다운로드 동안 맥이 잠들지 않게
+python vlm.py --download   # 모델 약 1.8GB. 느린 와이파이면 오래 걸림. 끊겨도 다시 치면 이어 받음
+python vlm.py              # "✅ 사용 가능"이 나오면 끝
+```
+
+쓰는 법:
+- `python inbox.py`가 녹음·사진 처리 후 판서 사진 이해까지 알아서 함 (모델이 있을 때만, 없으면 건너뜀)
+- 이미 넣어둔 사진도 한 번에: `python vision.py`
+- 터미널에서 물어보기: `python ask.py 과제 마감 언제야`
+- 웹 화면: 검색 결과 맨 위 **🤖 AI 답변 받기** 버튼
+- 사진 한 장 시험: `python vlm.py --test archive/판서.jpg`
+
+참고:
+- 모델이 없어도 기존 기능(받아쓰기·검색·판서 글자 인식)은 전부 그대로 돌아감
+- 8GB 맥북 기준: 사진 한 장 설명에 수십 초, 답변 하나에 10~30초. 첫 답변은 모델 불러오느라 더 걸림
+- 메모리 때문에 받아쓰기가 끝난 다음 별도 프로세스로 사진 이해를 돌림
+- 품질을 더 원하면 4B 모델(약 3.1GB): `export DASI_VLM_MODEL=mlx-community/Qwen3-VL-4B-Instruct-4bit`
+  (바꾼 뒤 `python vlm.py --download`, 이미 설명한 사진은 `python vision.py --redo`)
+- "다음 주 금요일" 같은 날짜는 작은 AI가 자주 틀려서, 녹음 날짜 기준으로 코드가 미리 계산해서 넘겨줌
+
 ## 매일 쓰는 법
 
 터미널을 새로 열 때마다 먼저:
@@ -57,6 +89,9 @@ cd ~/dasigieok && source .venv/bin/activate
 | `index.py` | 받아쓴 문장을 30초씩 묶어 의미 검색 색인 |
 | `photos.py` | 사진 → 촬영 시각으로 강의 연결 + 글자 인식 |
 | `search.py` | 의미 검색 + 키워드 보너스 |
+| `vlm.py` | 이미지+글 이해 AI 엔진 (모델 받기·상태 확인) |
+| `vision.py` | 판서 사진 → AI 설명 → 검색 색인 |
+| `ask.py` | 질문 → 근거 모으기 → AI 답변 + 근거 번호 |
 | `app.py`, `static/index.html` | 웹 화면 |
 | `embed.py` | 문장 → 임베딩 벡터 |
 | `timetable.py`, `timetable.json` | 시간표로 과목 자동 판별 |
@@ -67,6 +102,8 @@ cd ~/dasigieok && source .venv/bin/activate
 - 과목이 "기타"로 붙으면: `timetable.json` 시간 확인
 - 자동 실행이 iCloud 폴더를 못 읽으면 (`./auto.sh log`에 Operation not permitted):
   시스템 설정 → 개인정보 보호 및 보안 → 전체 디스크 접근 권한 → `+` → `~/dasigieok/.venv/bin/python3` 추가
+- AI 답변 버튼이 회색이면: `python vlm.py`로 무엇이 빠졌는지 확인
+- AI가 "Stream" 관련 에러로 죽으면: `pip install -U mlx mlx-vlm` 후 다시
 - 검색 결과가 너무 많거나 적으면: `search.py`의 `CUTOFF` 값 조절 (크게 = 더 많이)
 
 ## 진행 단계
@@ -74,5 +111,6 @@ cd ~/dasigieok && source .venv/bin/activate
 - [x] 2단계: 의미 검색 (단어가 달라도 뜻으로 찾기)
 - [x] 3단계: 판서 사진 연결 + 글자 인식
 - [x] 웹 화면 (아이폰 접속, 찾은 지점부터 재생)
-- [ ] 4단계: 자연어 답변 + 근거
+- [x] 4단계: 자연어 답변 + 근거 (멀티모달: 녹음 + 판서 사진을 같이 보고 답함)
+- [x] 판서 그림 이해 (글자뿐 아니라 그림·도표 내용으로 검색)
 - [x] 5단계: 아이폰 단축어로 수업 시간 자동 녹음 + 맥 자동 처리

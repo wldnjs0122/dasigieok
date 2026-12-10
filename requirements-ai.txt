@@ -1,0 +1,6 @@
+# 멀티모달(판서 사진 이해 + 근거 붙은 AI 답변)용 추가 패키지
+# 기본 기능(requirements.txt)을 먼저 설치한 다음에:
+#   pip install -r requirements-ai.txt
+#   python vlm.py --download        (모델 약 1.8GB, 한 번만)
+mlx-vlm>=0.8.4       # 이미지+글 이해 AI를 맥 GPU(MLX)로 돌리는 라이브러리
+huggingface_hub      # 모델 다운로드 (이어 받기 지원)
