@@ -112,8 +112,24 @@ evidence reaches the model, phrases like *"next Friday"* are resolved against th
 - [x] Recording → timestamped transcript → semantic search (tested end-to-end on my MacBook Air)
 - [x] Whiteboard photo linking + OCR, mobile web UI, iPhone automation
 - [x] Multimodal captions + grounded answers (code complete; first on-device model run pending)
-- [ ] Evaluation on real one-hour lectures: transcription error rate and retrieval precision@k
+- [x] Evaluation harness (`eval.py`): retrieval hit@1/3/5 and MRR (hybrid vs. vector-only), transcription CER
+- [ ] Evaluation numbers from real one-hour lectures
 - [ ] Smart-glasses capture (the long-term vision from the business plan)
+
+## Evaluation
+
+`eval.py` measures the system against my own lectures instead of relying on impressions:
+
+- **Retrieval**: I write 10–20 questions with the timestamp where the answer was actually said. A question
+  counts as a hit if a returned 30-second chunk covers that moment (±10 s). It reports hit@1/3/5 and MRR for the
+  hybrid ranker *and* for vector-only search, so the value of the keyword bonus is measured rather than assumed.
+  Misses print what ranked first instead, which makes failure analysis quick.
+- **Transcription**: character error rate (CER) on hand-corrected excerpts, ignoring spaces and punctuation,
+  because Korean spacing varies between writers and would inflate a word-level error rate. It also lists
+  misheard words, which feed back into Whisper's `initial_prompt`.
+
+I report hit@k and MRR instead of precision@k because each question usually has a single correct moment, so
+precision@k would mostly measure how many results are shown rather than ranking quality.
 
 ## Stack
 

@@ -34,7 +34,10 @@ def keyword_bonus(query: str, text: str) -> float:
     return min(bonus, 0.24)
 
 
-def search(query: str, course: str | None = None, k: int = 8, conn=None) -> dict:
+def search(query: str, course: str | None = None, k: int = 8, conn=None,
+           cutoff: float | None = CUTOFF, keyword: bool = True) -> dict:
+    """cutoff=None이면 1등과 점수 차이로 거르지 않음, keyword=False면 키워드 보너스 없이 의미 검색만
+    (둘 다 eval.py에서 설정별로 비교할 때 씀. 평소엔 기본값 그대로)"""
     conn = conn or connect()
     q = embed_query(query)
     cond, params = ("WHERE l.course = ?", [course]) if course else ("", [])
@@ -51,14 +54,14 @@ def search(query: str, course: str | None = None, k: int = 8, conn=None) -> dict
         mat = np.stack([from_blob(r["embedding"]) for r in rows])
         sims = mat @ q  # 벡터가 정규화돼 있어서 내적 = 코사인 유사도
         scored = sorted(
-            ((float(s) + keyword_bonus(query, r["text"]), r) for s, r in zip(sims, rows)),
+            ((float(s) + (keyword_bonus(query, r["text"]) if keyword else 0.0), r) for s, r in zip(sims, rows)),
             key=lambda x: -x[0],
         )
         best = scored[0][0]
         for score, r in scored:
             # 1등보다 확 떨어지는 건 관련 없는 결과로 보고 버림
             # (e5 모델은 상관없는 문장도 0.7대가 나와서 절대값보다 1등과의 차이로 거름)
-            if score < best - CUTOFF:
+            if cutoff is not None and score < best - cutoff:
                 break
             # 겹치는 구간(같은 강의, 시간 겹침)은 하나만 보여주기
             if any(x["lecture_id"] == r["lecture_id"] and x["start"] < r["end"] and r["start"] < x["end"]
