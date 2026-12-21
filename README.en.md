@@ -113,6 +113,8 @@ evidence reaches the model, phrases like *"next Friday"* are resolved against th
 - [x] Whiteboard photo linking + OCR, mobile web UI, iPhone automation
 - [x] Multimodal captions + grounded answers (code complete; first on-device model run pending)
 - [x] Evaluation harness (`eval.py`): retrieval hit@1/3/5 and MRR (hybrid vs. vector-only), transcription CER
+- [x] Unit tests (chunking, hybrid search, timetable, date resolution, photo linking, metrics) on GitHub Actions,
+      using a deterministic fake embedder and a temporary database so they run in seconds without models
 - [ ] Evaluation numbers from real one-hour lectures
 - [ ] Smart-glasses capture (the long-term vision from the business plan)
 
@@ -133,7 +135,7 @@ precision@k would mostly measure how many results are shown rather than ranking 
 
 ## Stack
 
-Python · MLX / mlx-whisper / mlx-vlm · sentence-transformers · SQLite (FTS5) · FastAPI · vanilla JS ·
+Python · pytest + GitHub Actions · MLX / mlx-whisper / mlx-vlm · sentence-transformers · SQLite (FTS5) · FastAPI · vanilla JS ·
 Apple Vision (ocrmac) · launchd · iOS Shortcuts
 
 ## Quick start
