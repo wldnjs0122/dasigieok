@@ -101,6 +101,14 @@ python eval.py                                        # 평가 → 표 출력 + 
   → 자주 틀리는 전문용어가 보이면 `transcribe.py`의 `initial_prompt`에 넣어 보기
 - 정답 파일을 Whisper 글을 고쳐서 만드는 방식이라, 고칠 때 대충 넘기면 CER이 실제보다 낮게 나옴. 꼼꼼히 듣기
 
+## 테스트 (코드 고친 뒤 확인용)
+
+```bash
+pip install pytest
+pytest -q        # 몇 초. 가짜 임베딩 + 임시 DB라 진짜 기록은 안 건드림
+```
+GitHub에 올리면 자동으로도 돌아감 (Actions 탭).
+
 ## 파일 구조
 
 | 파일 | 하는 일 |
@@ -120,6 +128,7 @@ python eval.py                                        # 평가 → 표 출력 + 
 | `embed.py` | 문장 → 임베딩 벡터 |
 | `timetable.py`, `timetable.json` | 시간표로 과목 자동 판별 |
 | `db.py` | SQLite 저장소 (`data/memory.db` 파일 하나) |
+| `tests/` | 핵심 로직 자동 테스트 (묶기·검색·시간표·날짜 계산·사진 연결·평가) |
 
 ## 문제 생기면
 - 메모리 부족으로 받아쓰기가 죽으면: `python transcribe.py 파일 --model mlx-community/whisper-small-mlx`
@@ -139,5 +148,6 @@ python eval.py                                        # 평가 → 표 출력 + 
 - [x] 판서 그림 이해 (글자뿐 아니라 그림·도표 내용으로 검색)
 - [x] 5단계: 아이폰 단축어로 수업 시간 자동 녹음 + 맥 자동 처리
 - [x] 평가 도구 (`eval.py`)
+- [x] 자동 테스트 + GitHub Actions
 - [ ] 실제 강의로 평가 숫자 뽑기 (질문 10~20개 + 받아쓰기 5분 분량)
 - [ ] 멀티모달 모델 받고 맥에서 첫 실행
