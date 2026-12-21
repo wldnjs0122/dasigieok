@@ -1,4 +1,5 @@
 # 코드를 올릴 때마다 GitHub에서 테스트 자동 실행 (가짜 임베딩이라 모델 다운로드 없음, 1분 안쪽)
+# 파이썬은 uv로 받음: GitHub의 새 Ubuntu 서버엔 3.9가 없어서 setup-python으로는 못 받음
 name: test
 on:
   push:
@@ -7,12 +8,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false            # 한 버전이 실패해도 다른 버전 결과는 끝까지 보기
       matrix:
         python: ["3.9", "3.12"]   # 3.9 = 맥 기본 파이썬
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - run: pip install numpy pytest
-      - run: pytest -q
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python ${{ matrix.python }} --with numpy --with pytest pytest -q
