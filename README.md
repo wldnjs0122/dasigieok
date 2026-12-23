@@ -131,6 +131,7 @@ GitHub에 올리면 자동으로도 돌아감 (Actions 탭).
 | `tests/` | 핵심 로직 자동 테스트 (묶기·검색·시간표·날짜 계산·사진 연결·평가) |
 
 ## 문제 생기면
+- 3시간짜리 긴 녹음도 됨: 30분씩 나눠서 받아쓰고 시각을 이어 붙임. 중간에 멈추면 그 녹음은 처음부터 다시 함
 - 메모리 부족으로 받아쓰기가 죽으면: `python transcribe.py 파일 --model mlx-community/whisper-small-mlx`
 - 과목이 "기타"로 붙으면: `timetable.json` 시간 확인
 - 자동 실행이 iCloud 폴더를 못 읽으면 (`./auto.sh log`에 Operation not permitted):
